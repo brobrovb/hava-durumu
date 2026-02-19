@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="UTF-8">
+  <title>Ege Weather</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <style>
+    body {
+      margin: 0;
+      font-family: 'Segoe UI', sans-serif;
+      background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+      color: white;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+    }
+
+    .card {
+      width: 95%;
+      max-width: 420px;
+      background: rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(15px);
+      border-radius: 25px;
+      padding: 25px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+      text-align: center;
+    }
+
+    h2 {
+      margin-top: 0;
+      font-weight: 500;
+    }
+
+    .searchBox {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 15px;
+    }
+
+    input {
+      flex: 1;
+      padding: 10px;
+      border: none;
+      border-radius: 12px;
+      font-size: 15px;
+      outline: none;
+    }
+
+    button {
+      padding: 10px 15px;
+      border: none;
+      border-radius: 12px;
+      background: #00c6ff;
+      color: white;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .current {
+      margin: 15px 0;
+      font-size: 18px;
+    }
+
+    .hourly {
+      display: flex;
+      overflow-x: auto;
+      gap: 10px;
+      padding-bottom: 5px;
+    }
+
+    .hourBox {
+      min-width: 70px;
+      background: rgba(255, 255, 255, 0.15);
+      padding: 10px;
+      border-radius: 15px;
+      font-size: 14px;
+    }
+
+    .hourBox span {
+      display: block;
+      margin-top: 4px;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="card">
+
+    <h2 id="cityName">Şehir Ara</h2>
+
+    <div class="searchBox">
+      <input type="text" id="searchInput" placeholder="Ayvalık, Cunda, Bodrum...">
+      <button onclick="searchCity()">Ara</button>
+    </div>
+
+    <div class="current" id="info"></div>
+
+    <div class="hourly" id="hourly"></div>
+
+  </div>
+
+  <script>
+    // 🔥 Alias Sistemi (popüler yerler)
+    const aliases = {
+      "cunda": "Alibey Adası",
+      "sirince": "Şirince",
+      "oludeniz": "Ölüdeniz",
+      "fethiye oludeniz": "Ölüdeniz",
+      "datca": "Datça"
+    };
+
+    function normalize(text) {
+      return text.toLowerCase()
+        .replace(/ı/g, "i")
+        .replace(/ç/g, "c")
+        .replace(/ş/g, "s")
+        .replace(/ğ/g, "g")
+        .replace(/ö/g, "o")
+        .replace(/ü/g, "u");
+    }
+
+    function searchCity() {
+      let city = document.getElementById("searchInput").value;
+      if (!city) return;
+      const normalized = normalize(city);
+      // Alias kontrol
+      if (aliases[normalized]) {
+        city = aliases[normalized];
+      }
+      fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${city}&count=10`)
+        .then(res => res.json())
+        .then(data => {
+          if (!data.results) {
+            document.getElementById("info").innerText = "Bulunamadı";
+            return;
+          }
+          const result = data.results.find(r => r.country_code === "TR");
+          if (!result) {
+            document.getElementById("info").innerText = "Türkiye'de bulunamadı";
+            return;
+          }
+          const lat = result.latitude;
+          const lon = result.longitude;
+          document.getElementById("cityName").innerText =
+            result.name + " / " + result.admin1;
+          getWeather(lat, lon);
+        });
+    }
+
+    function getWeather(lat, lon) {
+      fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true&hourly=temperature_2m&forecast_days=1`)
+        .then(res => res.json())
+        .then(data => {
+          const temp = data.current_weather.temperature;
+          const wind = data.current_weather.windspeed;
+          document.getElementById("info").innerHTML =
+            `🌡 ${temp}°C &nbsp;&nbsp; 💨 ${wind} km/h`;
+          showHourly(data.hourly.time, data.hourly.temperature_2m);
+        });
+    }
+
+    function showHourly(times, temps) {
+      const container = document.getElementById("hourly");
+      container.innerHTML = "";
+      const now = new Date().getHours();
+      for (let i = now; i < now + 12; i++) {
+        if (!times[i]) break;
+        const hour = times[i].split("T")[1].substring(0, 5);
+        const box = document.createElement("div");
+        box.className = "hourBox";
+        box.innerHTML = `
+      ${hour}
+      <span>${temps[i]}°</span>
+    `;
+        container.appendChild(box);
+      }
+    }
+  </script>
+
+</body>
+
+</html>
